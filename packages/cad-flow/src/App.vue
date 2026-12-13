@@ -5,20 +5,12 @@ import {
   acapLlmResolveActiveSettings,
   type AcApLlmSettings
 } from '@mlightcad/cad-llm-plugin'
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-  shallowRef,
-  watch
-} from 'vue'
+import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 
 import type { FlowAgentRuntime } from './agent/flowAgentRuntime.js'
 import { expectedFlowTool } from './agent/flowTools.js'
 import { useFlowChat } from './agent/useFlowChat.js'
+import { useFlowAttachments } from './composables/useFlowAttachments.js'
 import { useFlowViewerLayout } from './composables/useFlowViewerLayout.js'
 import type { FlowGenerationState } from './core/generation.js'
 import type { FlowResult } from './core/runner.js'
@@ -30,13 +22,9 @@ import type { FlowMessageKey } from './i18n/messages.js'
 import { llmConfigured, openLlmSettings, subscribeLlmConfig } from './llm.js'
 import { initFlowTheme } from './theme.js'
 import {
-  dockViewer,
   ensureDatabase,
-  forgetDrawing,
-  openGeneratedDrawing,
-  releaseContainer,
+  GENERATED_DRAWING_KEY,
   resizeDrawingView,
-  showDrawing,
   zoomGeneratedDrawing
 } from './viewer.js'
 
@@ -66,43 +54,15 @@ const visibleParams = computed(() => {
   })
 })
 const prompt = ref('')
-const file = shallowRef<File | null>(null)
-const fileBytes = shallowRef<ArrayBuffer | null>(null)
-const IMAGE_EXTENSIONS = /\.(png|jpe?g|webp|bmp|gif)$/i
-
-function isImageFile(fileName: string): boolean {
-  return IMAGE_EXTENSIONS.test(fileName)
-}
-
-const isImage = computed(() =>
-  Boolean(file.value && isImageFile(file.value.name))
-)
-/** Object URL for the attached image shown in the right-hand panel. */
-const imagePreviewUrl = shallowRef('')
-let imageObjectUrl: string | null = null
-
-/** Releases the old preview URL before another attachment replaces it. */
-function setImagePreview(next: File | null): void {
-  if (imageObjectUrl) {
-    URL.revokeObjectURL(imageObjectUrl)
-    imageObjectUrl = null
-  }
-  imagePreviewUrl.value = ''
-  if (next && isImageFile(next.name)) {
-    imageObjectUrl = URL.createObjectURL(next)
-    imagePreviewUrl.value = imageObjectUrl
-  }
-}
-/** Tabs of the right-hand panel: the attached image and the CAD canvas. */
-type ViewerTabId = 'image' | 'drawing'
-
-const viewerOpen = ref(false)
-const viewerHost = ref<HTMLElement | null>(null)
-const activeViewerTab = ref<ViewerTabId | null>(null)
-/** True once a blank / generated document exists in the live viewer. */
-const generatedDrawing = ref(false)
+const error = ref('')
+const result = shallowRef<FlowResult | null>(null)
 /** Live image-to-drawing generation progress, null outside that task. */
 const generation = shallowRef<FlowGenerationState | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+const outputHost = ref<HTMLElement | null>(null)
+/** Follow the newest agent output unless the user scrolled up to read history. */
+const followOutput = ref(true)
+
 const flowBody = ref<HTMLElement | null>(null)
 const {
   viewerWidth,
@@ -117,39 +77,46 @@ const {
   toggleViewerFullscreen
 } = useFlowViewerLayout(flowBody, resizeDrawingView)
 
-/** Anything the panel could show: an attachment or a generated drawing. */
-const canOpenViewer = computed(
-  () => Boolean(file.value) || generatedDrawing.value
-)
-/** A finished / in-progress generated drawing is hidden behind the toggle. */
-const hasHiddenDrawing = computed(
-  () => !viewerOpen.value && generatedDrawing.value
-)
-
-/** Tabs the panel offers: only what actually has content behind it. */
-const viewerTabs = computed<
-  Array<{ id: ViewerTabId; labelKey: FlowMessageKey }>
->(() => {
-  const available: Array<{ id: ViewerTabId; labelKey: FlowMessageKey }> = []
-  if (isImage.value && imagePreviewUrl.value) {
-    available.push({ id: 'image', labelKey: 'viewerTabImage' })
-  }
-  if (generatedDrawing.value || (file.value && !isImage.value)) {
-    available.push({
-      id: 'drawing',
-      labelKey: generatedDrawing.value
-        ? 'viewerTabGenerated'
-        : 'viewerTabDrawing'
-    })
-  }
-  return available
+const {
+  attachments,
+  viewerOpen,
+  viewerHost,
+  activeViewerTab,
+  generatedDrawing,
+  viewerTabs,
+  activeTabInfo,
+  activeAttachment,
+  activeImageUrl,
+  viewerName,
+  canOpenViewer,
+  hasHiddenDrawing,
+  droppingFiles,
+  toAttachedFile,
+  onFileInputChange,
+  onComposerDrop,
+  onComposerDragOver,
+  onComposerDragLeave,
+  removeAttachment,
+  activateActiveTab,
+  prepareGeneration,
+  openViewer,
+  selectViewerTab,
+  closeViewerTab,
+  closeViewer,
+  toggleViewer,
+  viewerTabsStrip,
+  tabsMenuWrap,
+  tabsOverflow,
+  tabsMenuOpen,
+  measureTabsOverflow,
+  selectTabFromMenu
+} = useFlowAttachments({
+  error,
+  result,
+  generation,
+  viewerFullscreen,
+  scheduleViewResize
 })
-
-const viewerName = computed(() =>
-  activeViewerTab.value === 'drawing' && generatedDrawing.value
-    ? flowT('viewerTabGenerated')
-    : (file.value?.name ?? '')
-)
 
 /** Progress line shown above the canvas while a drawing is generated. */
 const generationPhaseKey = computed<FlowMessageKey>(() => {
@@ -176,12 +143,6 @@ const llmOk = computed(() =>
 const activeSettings = computed<AcApLlmSettings>(() =>
   acapLlmResolveActiveSettings(llmConfig.value ?? acapLlmCreateDefaultConfig())
 )
-const error = ref('')
-const result = shallowRef<FlowResult | null>(null)
-const fileInput = ref<HTMLInputElement | null>(null)
-const outputHost = ref<HTMLElement | null>(null)
-/** Follow the newest agent output unless the user scrolled up to read history. */
-const followOutput = ref(true)
 
 /**
  * Live state shared with the agent tools. Every getter is read at call time so
@@ -189,15 +150,16 @@ const followOutput = ref(true)
  */
 const runtime: FlowAgentRuntime = {
   getAttached: () =>
-    file.value && fileBytes.value
-      ? { file: file.value, bytes: fileBytes.value, isImage: isImage.value }
-      : null,
+    activeAttachment.value ? toAttachedFile(activeAttachment.value) : null,
+  /** All attachments in tab order; task tools filter CAD files vs images. */
+  getAttachedFiles: () => attachments.value.map(toAttachedFile),
   getParams: () => ({ ...paramValues }),
   getPrompt: () => prompt.value,
   getLocale: () => flowLocale.value,
   getDatabase: async () => {
-    if (!file.value || !fileBytes.value || isImage.value) return null
-    return ensureDatabase(file.value.name, fileBytes.value)
+    const item = activeAttachment.value
+    if (!item || item.isImage) return null
+    return ensureDatabase(item.id, item.file.name, item.bytes)
   },
   getViewerContainer: () => viewerHost.value,
   /** Caches the latest structured result for on-demand Excel export. */
@@ -218,7 +180,7 @@ const runtime: FlowAgentRuntime = {
     if (state.phase === 'drawing' && !generatedDrawing.value) {
       generatedDrawing.value = true
       viewerOpen.value = true
-      activeViewerTab.value = 'drawing'
+      activeViewerTab.value = GENERATED_DRAWING_KEY
     }
     if (state.phase === 'done') {
       zoomGeneratedDrawing()
@@ -306,172 +268,6 @@ function pickTask(task: FlowTask): void {
   activeTab.value = null
 }
 
-async function attachFile(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  const picked = input.files?.[0]
-  if (!picked) return
-  if (viewerHost.value) releaseContainer(viewerHost.value)
-  viewerOpen.value = false
-  activeViewerTab.value = null
-  generatedDrawing.value = false
-  generation.value = null
-  await forgetDrawing()
-  resetChat()
-  file.value = picked
-  fileBytes.value = await picked.arrayBuffer()
-  setImagePreview(picked)
-  result.value = null
-  error.value = ''
-  input.value = ''
-}
-
-async function clearAttachment(): Promise<void> {
-  if (viewerHost.value) releaseContainer(viewerHost.value)
-  file.value = null
-  fileBytes.value = null
-  setImagePreview(null)
-  viewerOpen.value = false
-  activeViewerTab.value = null
-  generatedDrawing.value = false
-  generation.value = null
-  result.value = null
-  error.value = ''
-  resetChat()
-  await forgetDrawing()
-}
-
-// The panel can also be closed by replacing / clearing the attachment.
-watch(viewerOpen, open => {
-  if (!open) viewerFullscreen.value = false
-})
-
-// A tab can disappear when the attachment is replaced; keep the selection valid.
-watch(viewerTabs, tabs => {
-  if (
-    activeViewerTab.value &&
-    !tabs.some(tab => tab.id === activeViewerTab.value)
-  ) {
-    activeViewerTab.value = tabs[0]?.id ?? null
-  }
-})
-
-/**
- * The viewer host lives in the drawing tab. When that tab becomes visible the
- * host has to be docked again (it may have been parked off-screen) and the
- * canvas re-synced for the newly visible container.
- */
-watch([activeViewerTab, viewerOpen], async ([tab, open]) => {
-  if (!open || tab !== 'drawing') return
-  await nextTick()
-  const container = viewerHost.value
-  if (!container) return
-  try {
-    await dockViewer(container)
-    // A drawing finished while the panel was closed was framed against the
-    // parked off-screen host; frame it again against the real panel size.
-    if (generation.value?.phase === 'done') zoomGeneratedDrawing()
-    scheduleViewResize()
-  } catch (e) {
-    error.value = flowT('errorPrefix') + (e as Error).message
-  }
-})
-
-onBeforeUnmount(() => setImagePreview(null))
-
-/** Waits until the panel (mounted with v-if) has laid out its host element. */
-async function waitForViewerHost(): Promise<HTMLElement | null> {
-  await nextTick()
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-  return viewerHost.value
-}
-
-/**
- * Opens the right-hand panel and selects the tab matching the attachment.
- * With no explicit tab the generated drawing wins over the source image: after
- * the panel was closed during `restore-image`, this is what the user wants to
- * get back to.
- */
-function openViewer(tab?: ViewerTabId): void {
-  if (!canOpenViewer.value) return
-  viewerOpen.value = true
-  const requested =
-    tab ?? (generatedDrawing.value || !isImage.value ? 'drawing' : 'image')
-  activeViewerTab.value = viewerTabs.value.some(item => item.id === requested)
-    ? requested
-    : (viewerTabs.value[0]?.id ?? null)
-  error.value = ''
-  // A CAD attachment needs its bytes parsed into the live viewer document;
-  // generated drawings are already open, and images are plain DOM previews.
-  void showAttachedDrawing()
-}
-
-function selectViewerTab(tab: ViewerTabId): void {
-  activeViewerTab.value = tab
-}
-
-async function showAttachedDrawing(): Promise<void> {
-  if (
-    generatedDrawing.value ||
-    !file.value ||
-    !fileBytes.value ||
-    isImage.value
-  ) {
-    return
-  }
-  const container = await waitForViewerHost()
-  if (!container || activeViewerTab.value !== 'drawing') return
-  try {
-    await showDrawing(container, file.value.name, fileBytes.value)
-  } catch (e) {
-    error.value = flowT('errorPrefix') + (e as Error).message
-  }
-}
-
-/**
- * Generation is a visual process: open the panel on the drawing tab and give
- * the restore agent a blank writable document to draw into. Entity events
- * from that document render the intermediate entities on the canvas.
- */
-async function prepareGeneration(): Promise<void> {
-  generation.value = { phase: 'preparing', entityCount: 0 }
-  viewerOpen.value = true
-  // Reveal the drawing tab first so the canvas has a real size when the viewer
-  // is created and the blank document is opened.
-  generatedDrawing.value = true
-  activeViewerTab.value = 'drawing'
-  const container = await waitForViewerHost()
-  if (!container) throw new Error('The drawing panel is not ready')
-  try {
-    // A wedged viewer open must not block the agent from running the task.
-    await Promise.race([
-      openGeneratedDrawing(container),
-      new Promise<never>((_resolve, reject) =>
-        setTimeout(() => reject(new Error('Viewer setup timed out')), 15_000)
-      )
-    ])
-  } catch (e) {
-    generatedDrawing.value = false
-    throw e
-  }
-  error.value = ''
-}
-
-function closeViewer(): void {
-  if (viewerHost.value) releaseContainer(viewerHost.value)
-  viewerOpen.value = false
-  activeViewerTab.value = null
-}
-
-/**
- * Persistent way back into the panel. Closing the panel with its own × must
- * never strand the user: the header toggle stays available and re-docks the
- * existing viewer (the generated drawing is kept by the doc manager).
- */
-function toggleViewer(): void {
-  if (viewerOpen.value) closeViewer()
-  else openViewer()
-}
-
 function paramLabel(task: FlowTask, key: string): FlowMessageKey {
   return task.params.find(p => p.key === key)?.labelKey ?? 'activeTask'
 }
@@ -490,13 +286,22 @@ function buildTaskMessage(task: FlowTask, instruction: string): string {
       .filter(param => param.key !== 'password')
       .map(param => [param.key, paramValues[param.key] ?? param.default])
   )
+  // A task applies to every attachment of the relevant kind. List them all so
+  // the model knows the batch scope even though one tool call handles them.
+  const needsImage = task.kind === 'restore-image'
+  const targetFiles = attachments.value.filter(item =>
+    needsImage ? item.isImage : !item.isImage
+  )
+  const fileLines = targetFiles.map(
+    item =>
+      `  - ${item.file.name} (${item.isImage ? 'image' : 'DWG / DXF drawing'})`
+  )
   return [
     `Task: ${flowT(task.titleKey)} (${task.id})`,
     `Task type: ${kind}`,
     `Parameters: ${JSON.stringify(modelParams)}`,
-    `Attached file: ${file.value?.name ?? ''} (${
-      isImage.value ? 'image' : 'DWG / DXF drawing'
-    })`,
+    `Attached files (${targetFiles.length}, all are task targets):`,
+    ...(fileLines.length ? fileLines : ['  - (none)']),
     instruction.trim() ? `User instruction: ${instruction.trim()}` : ''
   ]
     .filter(Boolean)
@@ -507,11 +312,22 @@ async function runTask(): Promise<void> {
   const task = activeTask.value
   if (!task || !llmOk.value || busy.value) return
   error.value = ''
-  if (!file.value || !fileBytes.value) {
-    error.value = flowT(
-      task.kind === 'restore-image' ? 'imageRequired' : 'noAttachment'
-    )
+  // A task targets every attachment of the relevant kind, not just the active
+  // tab. Require at least one matching file; reveal a sensible tab for the
+  // live preview (the task tool itself still processes all of them).
+  const needsImage = task.kind === 'restore-image'
+  const targets = attachments.value.filter(item =>
+    needsImage ? item.isImage : !item.isImage
+  )
+  if (!targets.length) {
+    error.value = flowT(needsImage ? 'imageRequired' : 'noAttachment')
     return
+  }
+  if (
+    !activeViewerTab.value ||
+    !targets.some(item => item.id === activeViewerTab.value)
+  ) {
+    openViewer(targets[0]!.id)
   }
   const text = buildTaskMessage(task, prompt.value)
   prompt.value = ''
@@ -533,6 +349,10 @@ async function runTask(): Promise<void> {
       }
     }
     await startTask(text, expectedFlowTool(task))
+    // Extraction / export tools activate every document in turn; restore the
+    // tab the user actually selected so the canvas matches the highlighted tab.
+    // Generation intentionally ends on the generated tab, so skip it there.
+    if (task.kind !== 'restore-image') void activateActiveTab()
   } catch (e) {
     if (generation.value && generation.value.phase !== 'done') {
       generation.value = {
@@ -691,7 +511,13 @@ function clearConversation(): void {
               </button>
             </footer>
 
-            <div class="flow-composer">
+            <div
+              class="flow-composer"
+              :class="{ 'is-dropping': droppingFiles }"
+              @dragover="onComposerDragOver"
+              @dragleave="onComposerDragLeave"
+              @drop.prevent="onComposerDrop"
+            >
               <div v-if="!llmOk" class="flow-warning">
                 {{ flowT('llmMissing') }}
                 <button
@@ -708,30 +534,34 @@ function clearConversation(): void {
                   {{ flowT('clearTask') }}
                 </button>
               </div>
-              <div
-                v-if="file"
-                class="flow-attachment"
-                role="button"
-                tabindex="0"
-                :title="flowT('openDrawingPanel')"
-                :aria-label="flowT('openDrawingPanel')"
-                @click="openViewer(isImage ? 'image' : 'drawing')"
-                @keydown.enter.prevent="
-                  openViewer(isImage ? 'image' : 'drawing')
-                "
-                @keydown.space.prevent="
-                  openViewer(isImage ? 'image' : 'drawing')
-                "
-              >
-                <span class="flow-chip-icon">{{ isImage ? '▧' : '▤' }}</span>
-                <span>{{ file.name }}</span>
-                <button
-                  :title="flowT('close')"
-                  :aria-label="flowT('close')"
-                  @click.stop="clearAttachment"
+              <div v-if="attachments.length" class="flow-attachment-list">
+                <div
+                  v-for="item in attachments"
+                  :key="item.id"
+                  :class="[
+                    'flow-attachment',
+                    { 'is-active': activeViewerTab === item.id }
+                  ]"
+                  role="button"
+                  tabindex="0"
+                  :title="flowT('openDrawingPanel')"
+                  :aria-label="item.file.name"
+                  @click="openViewer(item.id)"
+                  @keydown.enter.prevent="openViewer(item.id)"
+                  @keydown.space.prevent="openViewer(item.id)"
                 >
-                  ×
-                </button>
+                  <span class="flow-chip-icon">
+                    {{ item.isImage ? '▧' : '▤' }}
+                  </span>
+                  <span class="flow-chip-name">{{ item.file.name }}</span>
+                  <button
+                    :title="flowT('closeTab')"
+                    :aria-label="flowT('closeTab')"
+                    @click.stop="removeAttachment(item.id)"
+                  >
+                    ×
+                  </button>
+                </div>
               </div>
               <div v-if="activeTask" class="flow-params">
                 <label v-for="param in visibleParams" :key="param.key">
@@ -767,16 +597,11 @@ function clearConversation(): void {
                   ref="fileInput"
                   type="file"
                   accept=".dwg,.dxf,.png,.jpg,.jpeg,.webp,.bmp,.gif"
+                  multiple
                   hidden
-                  @change="attachFile"
+                  @change="onFileInputChange"
                 />
-                <button
-                  class="flow-add"
-                  :disabled="!llmOk"
-                  @click="fileInput?.click()"
-                >
-                  ＋
-                </button>
+                <button class="flow-add" @click="fileInput?.click()">＋</button>
                 <span class="flow-attach-hint">{{ flowT('attachHint') }}</span>
                 <button
                   class="flow-send"
@@ -817,29 +642,87 @@ function clearConversation(): void {
       <aside v-if="viewerOpen" class="flow-viewer" :style="viewerStyle">
         <div class="flow-viewer-head">
           <!-- Tabs share the header row with the action buttons; with a single
-               tab the file name takes their place. -->
+               tab the file name takes their place. One tab per attached file. -->
           <div
             v-if="viewerTabs.length > 1"
+            ref="viewerTabsStrip"
             class="flow-viewer-tabs"
             role="tablist"
-            :aria-label="flowT('viewerTabDrawing')"
+            :aria-label="flowT('viewerTabList')"
+            @scroll.passive="measureTabsOverflow"
           >
-            <button
+            <div
               v-for="tab in viewerTabs"
               :key="tab.id"
+              :data-tab-id="tab.id"
               :class="[
                 'flow-viewer-tab',
                 { 'is-active': activeViewerTab === tab.id }
               ]"
               role="tab"
+              tabindex="0"
               :aria-selected="activeViewerTab === tab.id"
+              :title="tab.label"
               @click="selectViewerTab(tab.id)"
+              @keydown.enter.prevent="selectViewerTab(tab.id)"
+              @keydown.space.prevent="selectViewerTab(tab.id)"
             >
-              {{ flowT(tab.labelKey) }}
-            </button>
+              <span class="flow-viewer-tab-label">{{ tab.label }}</span>
+              <button
+                v-if="tab.id !== GENERATED_DRAWING_KEY"
+                class="flow-viewer-tab-close"
+                :title="flowT('closeTab')"
+                :aria-label="flowT('closeTab')"
+                @click.stop="closeViewerTab(tab.id)"
+              >
+                ×
+              </button>
+            </div>
           </div>
           <span v-else class="flow-viewer-name">{{ viewerName }}</span>
           <div class="flow-viewer-actions">
+            <div
+              v-if="viewerTabs.length > 1 && tabsOverflow"
+              ref="tabsMenuWrap"
+              class="flow-tabs-menu-wrap"
+            >
+              <button
+                class="flow-icon-button flow-tabs-menu-toggle"
+                :title="flowT('moreTabs')"
+                :aria-label="flowT('moreTabs')"
+                :aria-expanded="tabsMenuOpen"
+                aria-haspopup="menu"
+                @click="tabsMenuOpen = !tabsMenuOpen"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="5" cy="12" r="1.4" />
+                  <circle cx="12" cy="12" r="1.4" />
+                  <circle cx="19" cy="12" r="1.4" />
+                </svg>
+              </button>
+              <div
+                v-if="tabsMenuOpen"
+                class="flow-tabs-menu"
+                role="menu"
+                :aria-label="flowT('viewerTabList')"
+              >
+                <button
+                  v-for="tab in viewerTabs"
+                  :key="tab.id"
+                  role="menuitem"
+                  :class="[
+                    'flow-tabs-menu-item',
+                    { 'is-active': activeViewerTab === tab.id }
+                  ]"
+                  @click="selectTabFromMenu(tab.id)"
+                >
+                  <span class="flow-tabs-menu-icon">
+                    {{ tab.kind === 'image' ? '▧' : '▤' }}
+                  </span>
+                  <span class="flow-tabs-menu-label">{{ tab.label }}</span>
+                </button>
+              </div>
+            </div>
             <button
               class="flow-icon-button flow-viewer-fullscreen"
               :title="
@@ -875,17 +758,21 @@ function clearConversation(): void {
           </div>
         </div>
         <div class="flow-viewer-body">
-          <div v-show="activeViewerTab === 'image'" class="flow-image-host">
-            <img :src="imagePreviewUrl" :alt="file?.name ?? ''" />
+          <div v-show="activeTabInfo?.kind === 'image'" class="flow-image-host">
+            <img
+              :src="activeImageUrl"
+              :alt="activeAttachment?.file.name ?? ''"
+            />
           </div>
           <div
-            v-show="activeViewerTab === 'drawing'"
+            v-show="activeTabInfo?.kind === 'drawing'"
             ref="viewerHost"
             class="flow-viewer-host"
           />
           <p
             v-if="
-              activeViewerTab === 'drawing' && generation?.phase === 'preparing'
+              activeViewerTab === GENERATED_DRAWING_KEY &&
+              generation?.phase === 'preparing'
             "
             class="flow-viewer-placeholder"
           >
@@ -904,6 +791,9 @@ function clearConversation(): void {
         >
           <span class="flow-generation-dot" />
           <span>{{ flowT(generationPhaseKey) }}</span>
+          <span v-if="generation.fileName" class="flow-generation-file">
+            {{ generation.fileName }}
+          </span>
           <span v-if="generation.entityCount" class="flow-generation-count">
             {{ flowT('generationEntities') }}: {{ generation.entityCount
             }}<template v-if="generation.total"
