@@ -2884,6 +2884,49 @@ export default {
     summary:
       'Converted {count} hatch(es) ({patterns}), replacing {strokes} object(s).'
   },
+  block: {
+    blockName: 'Enter block name or [?]:',
+    redefine:
+      'Block "{name}" already exists. Redefine it?',
+    basePoint: 'Specify insertion base point:',
+    annotative: 'Create annotative block?',
+    mode: 'Enter object conversion mode',
+    noObjects: 'No objects selected.',
+    nameEmpty: 'Enter a block name.',
+    nameInvalid: '"{name}" is not a valid block name.',
+    nameXref: 'Cannot redefine external reference "{name}".',
+    circularRef: 'A block cannot contain a reference to itself ("{name}").',
+    listEmpty: 'No named blocks defined.',
+    listSummary:
+      'User Blocks: {user}  External References: {xrefs}  Dependent Blocks: {dependent}  Unnamed Blocks: {unnamed}',
+    keywords: {
+      yes: {
+        display: 'Yes(Y)',
+        local: 'Yes',
+        global: 'Yes'
+      },
+      no: {
+        display: 'No(N)',
+        local: 'No',
+        global: 'No'
+      },
+      convert: {
+        display: 'Convert to block(C)',
+        local: 'Convert',
+        global: 'Convert'
+      },
+      retain: {
+        display: 'Retain(R)',
+        local: 'Retain',
+        global: 'Retain'
+      },
+      delete: {
+        display: 'Delete(D)',
+        local: 'Delete',
+        global: 'Delete'
+      }
+    }
+  },
   bsearch: {
     unsupported:
       'None of the selected objects can be matched (lines, arcs, circles, polylines, ellipses, splines, text, mtext and block references are supported).',
@@ -3093,5 +3136,61 @@ export default {
     mergeFailed: 'Could not combine the selected text entities.',
     eraseFailed:
       'Could not erase all source text entities. The combine was cancelled.'
+  },
+  refedit: {
+    noBlockReference: 'No block or xref selected.',
+    alreadyActive: 'A reference editing session is already active.',
+    minsert: 'Cannot edit a multiple-insert (MINSERT) block in place.',
+    xrefUnsupported:
+      'In-place editing of external reference "{name}" is not supported.',
+    reserved: 'Cannot edit reserved or anonymous block "{name}".',
+    missing: 'Block "{name}" was not found.',
+    enterFailed: 'Could not start the reference editing session.',
+    started: 'Editing reference "{name}". Use REFCLOSE when finished.',
+    nestingLevel: 'Select nesting level',
+    nestingCurrent: 'Current reference: {name}',
+    displayAttdef: 'Display attribute definitions for editing?',
+    selectionMethod: 'Enter object selection method',
+    selectNested: 'Select nested objects',
+    nestedNone: 'No nested objects from the reference were selected.',
+    keywords: {
+      ok: { display: 'OK', local: 'OK', global: 'OK' },
+      next: { display: 'Next(N)', local: 'Next', global: 'Next' },
+      all: { display: 'All(A)', local: 'All', global: 'All' },
+      nested: { display: 'Nested(N)', local: 'Nested', global: 'Nested' },
+      yes: { display: 'Yes(Y)', local: 'Yes', global: 'Yes' },
+      no: { display: 'No(N)', local: 'No', global: 'No' }
+    }
+  },
+  refclose: {
+    notActive: 'No reference editing session is active.',
+    prompt: 'Enter an option to save or discard reference changes',
+    saved: 'Saved changes to reference "{name}".',
+    discarded: 'Discarded changes to reference "{name}".',
+    circularRef:
+      'A block cannot contain a reference to itself ("{name}"). Changes were not saved.',
+    missing: 'Block "{name}" was not found. The reference editing session ended.',
+    wrongDatabase:
+      'The reference editing session belongs to another drawing and cannot be saved here.',
+    keywords: {
+      save: { display: 'Save(S)', local: 'Save', global: 'Save' },
+      discard: {
+        display: 'Discard(D)',
+        local: 'Discard',
+        global: 'Discard'
+      }
+    }
+  },
+  refset: {
+    notActive: 'No reference editing session is active.',
+    prompt: 'Enter an option to transfer objects to or from the working set',
+    selectAdd: 'Select objects to add to the working set',
+    selectRemove: 'Select objects to remove from the working set',
+    added: 'Added {count} object(s) to the working set.',
+    removed: 'Removed {count} object(s) from the working set.',
+    keywords: {
+      add: { display: 'Add(A)', local: 'Add', global: 'Add' },
+      remove: { display: 'Remove(R)', local: 'Remove', global: 'Remove' }
+    }
   }
 }

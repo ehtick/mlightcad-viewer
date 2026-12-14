@@ -286,6 +286,15 @@ export default {
       description:
         'Controls how grips are displayed when group selection is on and a group member is selected'
     },
+    block: {
+      description: 'Creates a block definition from selected objects',
+      prompt: 'Select objects'
+    },
+    '-block': {
+      description:
+        'Creates a block definition from selected objects (command line)',
+      prompt: 'Select objects'
+    },
     '-bsearch': {
       description:
         'Finds identical geometry and converts it into blocks (command line)',
@@ -342,6 +351,37 @@ export default {
       description:
         'Crops the display of a selected external reference or block reference to a specified boundary',
       prompt: 'Select objects'
+    },
+    refedit: {
+      description:
+        'Edits a block definition directly within the current drawing',
+      prompt: 'Select reference'
+    },
+    '-refedit': {
+      description:
+        'Edits a block definition directly within the current drawing (command line)',
+      prompt: 'Select reference'
+    },
+    refclose: {
+      description:
+        'Saves back or discards changes made during in-place reference editing'
+    },
+    refclosesave: {
+      description: 'Saves back changes made during in-place reference editing'
+    },
+    refclosediscard: {
+      description: 'Discards changes made during in-place reference editing'
+    },
+    refset: {
+      description:
+        'Adds or removes objects from the in-place reference editing working set'
+    },
+    refsetadd: {
+      description: 'Adds objects to the in-place reference editing working set'
+    },
+    refsetremove: {
+      description:
+        'Removes objects from the in-place reference editing working set'
     },
     gripcolor: {
       description:

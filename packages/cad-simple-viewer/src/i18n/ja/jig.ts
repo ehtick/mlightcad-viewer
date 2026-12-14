@@ -2791,6 +2791,48 @@ export default {
     summary:
       '{count} 個のハッチングを変換しました（{patterns}）。{strokes} 個のオブジェクトを置き換えました。'
   },
+  block: {
+    blockName: 'ブロック名を入力または [?]:',
+    redefine: 'ブロック "{name}" は既に存在します。再定義しますか?',
+    basePoint: '挿入基点を指定:',
+    annotative: '注釈ブロックを作成しますか?',
+    mode: 'オブジェクト変換モードを入力',
+    noObjects: 'オブジェクトが選択されていません。',
+    nameEmpty: 'ブロック名を入力してください。',
+    nameInvalid: '"{name}" は有効なブロック名ではありません。',
+    nameXref: '外部参照 "{name}" を再定義できません。',
+    circularRef: 'ブロックは自身への参照を含められません("{name}")。',
+    listEmpty: '名前の付いたブロックは定義されていません。',
+    listSummary:
+      'ユーザー ブロック: {user}  外部参照: {xrefs}  従属ブロック: {dependent}  無名ブロック: {unnamed}',
+    keywords: {
+      yes: {
+        display: 'はい(Y)',
+        local: 'はい',
+        global: 'Yes'
+      },
+      no: {
+        display: 'いいえ(N)',
+        local: 'いいえ',
+        global: 'No'
+      },
+      convert: {
+        display: 'ブロックに変換(C)',
+        local: '変換',
+        global: 'Convert'
+      },
+      retain: {
+        display: '保持(R)',
+        local: '保持',
+        global: 'Retain'
+      },
+      delete: {
+        display: '削除(D)',
+        local: '削除',
+        global: 'Delete'
+      }
+    }
+  },
   bsearch: {
     unsupported:
       '選択したオブジェクトはどれも照合できません（線分、円弧、円、ポリライン、楕円、スプライン、文字、マルチテキスト、ブロック参照に対応）。',
@@ -3004,5 +3046,57 @@ export default {
     mergeFailed: '選択した文字を結合できませんでした。',
     eraseFailed:
       '元の文字をすべて削除できなかったため、結合は取り消されました。'
+  },
+  refedit: {
+    noBlockReference: 'ブロックまたは外部参照が選択されていません。',
+    alreadyActive: '参照編集セッションは既にアクティブです。',
+    minsert: '複数挿入 (MINSERT) ブロックはその場で編集できません。',
+    xrefUnsupported: '外部参照「{name}」のその場編集はサポートされていません。',
+    reserved: '予約または無名ブロック「{name}」は編集できません。',
+    missing: 'ブロック「{name}」が見つかりません。',
+    enterFailed: '参照編集セッションを開始できませんでした。',
+    started:
+      '参照「{name}」を編集中です。終了したら REFCLOSE を使用してください。',
+    nestingLevel: '入れ子レベルを選択',
+    nestingCurrent: '現在の参照: {name}',
+    displayAttdef: '編集用に属性定義を表示しますか?',
+    selectionMethod: 'オブジェクトの選択方法を入力',
+    selectNested: '入れ子オブジェクトを選択',
+    nestedNone: '参照から入れ子オブジェクトが選択されませんでした。',
+    keywords: {
+      ok: { display: 'OK', local: 'OK', global: 'OK' },
+      next: { display: '次へ(N)', local: '次へ', global: 'Next' },
+      all: { display: 'すべて(A)', local: 'すべて', global: 'All' },
+      nested: { display: '入れ子(N)', local: '入れ子', global: 'Nested' },
+      yes: { display: 'はい(Y)', local: 'はい', global: 'Yes' },
+      no: { display: 'いいえ(N)', local: 'いいえ', global: 'No' }
+    }
+  },
+  refclose: {
+    notActive: 'アクティブな参照編集セッションがありません。',
+    prompt: '参照の変更を保存または破棄するオプションを入力',
+    saved: '参照「{name}」への変更を保存しました。',
+    discarded: '参照「{name}」への変更を破棄しました。',
+    circularRef:
+      'ブロックはそれ自身への参照を含むことはできません（「{name}」）。変更は保存されませんでした。',
+    missing: 'ブロック「{name}」が見つかりません。参照編集セッションは終了しました。',
+    wrongDatabase:
+      '参照編集セッションは別の図面に属しているため、ここでは保存できません。',
+    keywords: {
+      save: { display: '保存(S)', local: '保存', global: 'Save' },
+      discard: { display: '破棄(D)', local: '破棄', global: 'Discard' }
+    }
+  },
+  refset: {
+    notActive: 'アクティブな参照編集セッションがありません。',
+    prompt: '作業セットへまたは作業セットからオブジェクトを移動するオプションを入力',
+    selectAdd: '作業セットに追加するオブジェクトを選択',
+    selectRemove: '作業セットから削除するオブジェクトを選択',
+    added: '作業セットに {count} 個のオブジェクトを追加しました。',
+    removed: '作業セットから {count} 個のオブジェクトを削除しました。',
+    keywords: {
+      add: { display: '追加(A)', local: '追加', global: 'Add' },
+      remove: { display: '削除(R)', local: '削除', global: 'Remove' }
+    }
   }
 }

@@ -19,7 +19,8 @@ export default {
       review: 'Review',
       measurement: 'Measurement',
       hatchContext: 'Hatch',
-      mtextEditorContext: 'Text Editor'
+      mtextEditorContext: 'Text Editor',
+      refeditContext: 'Edit Reference'
     },
     hatch: {
       group: {
@@ -232,6 +233,25 @@ export default {
         other: 'Other...'
       }
     },
+    refedit: {
+      group: {
+        editReference: 'Edit Reference'
+      },
+      command: {
+        save: 'Save\nChanges',
+        discard: 'Discard\nChanges',
+        addToWorkingSet: 'Add to\nWorking Set',
+        removeFromWorkingSet: 'Remove from\nWorking Set'
+      },
+      tooltip: {
+        save: 'Saves back changes made during in-place reference editing',
+        discard: 'Discards changes made during in-place reference editing',
+        addToWorkingSet:
+          'Adds objects to the in-place reference editing working set',
+        removeFromWorkingSet:
+          'Removes objects from the in-place reference editing working set'
+      }
+    },
     group: {
       smartBlocks: 'Smart Blocks',
       draw: 'Draw',
@@ -393,8 +413,12 @@ export default {
         'Attach a DWG or DXF drawing as an external reference (XATTACH).',
       attachImage:
         'Attach a raster image as an external reference (IMAGEATTACH).',
+      editReference:
+        'Edit a block definition directly within the current drawing (REFEDIT).',
       insert:
         'Open the Blocks palette to browse and insert block definitions (INSERT).',
+      createBlock:
+        'Create a block definition from selected objects (BLOCK).',
       editAttributes:
         'Open the Enhanced Attribute Editor to edit block attribute values and display properties (ATTEDIT).',
       defineAttribute:
@@ -560,7 +584,9 @@ export default {
       drawingUnits: 'Drawing\nUnits',
       attachDwg: 'Attach\nDWG',
       attachImage: 'Attach\nImage',
+      editReference: 'Edit\nReference',
       insert: 'Insert',
+      createBlock: 'Create\nBlock',
       editAttributes: 'Edit\nAttributes',
       defineAttribute: 'Define\nAttribute',
       pan: 'Pan',

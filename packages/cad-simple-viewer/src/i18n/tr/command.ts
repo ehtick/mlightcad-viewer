@@ -293,6 +293,15 @@ export default {
       description:
         'Grup seçimi açıkken ve bir grup üyesi seçildiğinde tutamaçların nasıl görüntüleneceğini denetler'
     },
+    block: {
+      description: 'Seçili nesnelerden bir blok tanımı oluşturur',
+      prompt: 'Nesneleri seçin'
+    },
+    '-block': {
+      description:
+        'Seçili nesnelerden bir blok tanımı oluşturur (komut satırı)',
+      prompt: 'Nesneleri seçin'
+    },
     '-bsearch': {
       description:
         'Aynı geometriyi bulur ve bloklara dönüştürür (komut satırı)',
@@ -349,6 +358,40 @@ export default {
       description:
         'Seçili harici başvurunun veya blok başvurusunun görüntüsünü belirtilen sınıra göre kırpar',
       prompt: 'Nesneleri seçin'
+    },
+    refedit: {
+      description:
+        'Blok tanımını geçerli çizim içinde doğrudan düzenler',
+      prompt: 'Başvuru seçin'
+    },
+    '-refedit': {
+      description:
+        'Blok tanımını geçerli çizim içinde doğrudan düzenler (komut satırı)',
+      prompt: 'Başvuru seçin'
+    },
+    refclose: {
+      description:
+        'Yerinde başvuru düzenlemesi sırasında yapılan değişiklikleri kaydeder veya atar'
+    },
+    refclosesave: {
+      description:
+        'Yerinde başvuru düzenlemesi sırasında yapılan değişiklikleri kaydeder'
+    },
+    refclosediscard: {
+      description:
+        'Yerinde başvuru düzenlemesi sırasında yapılan değişiklikleri atar'
+    },
+    refset: {
+      description:
+        'Yerinde başvuru düzenleme çalışma kümesine nesne ekler veya çıkarır'
+    },
+    refsetadd: {
+      description:
+        'Yerinde başvuru düzenleme çalışma kümesine nesne ekler'
+    },
+    refsetremove: {
+      description:
+        'Yerinde başvuru düzenleme çalışma kümesinden nesne çıkarır'
     },
     gripcolor: {
       description:

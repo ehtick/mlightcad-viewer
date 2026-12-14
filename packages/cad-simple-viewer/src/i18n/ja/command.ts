@@ -286,6 +286,15 @@ export default {
       description:
         'グループ選択がオンでグループ メンバが選択されているときのグリップ表示をコントロールします'
     },
+    block: {
+      description: '選択したオブジェクトからブロック定義を作成します',
+      prompt: 'オブジェクトを選択'
+    },
+    '-block': {
+      description:
+        '選択したオブジェクトからブロック定義を作成します（コマンドライン）',
+      prompt: 'オブジェクトを選択'
+    },
     '-bsearch': {
       description:
         '同一のジオメトリを検索してブロックに変換します（コマンドライン）',
@@ -341,6 +350,34 @@ export default {
       description:
         '選択した外部参照またはブロック参照の表示を指定した境界でクリップします',
       prompt: 'オブジェクトを選択'
+    },
+    refedit: {
+      description: '現在の図面内でブロック定義を直接編集します',
+      prompt: '参照を選択'
+    },
+    '-refedit': {
+      description:
+        '現在の図面内でブロック定義を直接編集します（コマンド ライン）',
+      prompt: '参照を選択'
+    },
+    refclose: {
+      description: 'その場参照編集中に行った変更を保存するか破棄します'
+    },
+    refclosesave: {
+      description: 'その場参照編集中に行った変更を保存して戻します'
+    },
+    refclosediscard: {
+      description: 'その場参照編集中に行った変更を破棄します'
+    },
+    refset: {
+      description:
+        'その場参照編集の作業セットにオブジェクトを追加または削除します'
+    },
+    refsetadd: {
+      description: 'その場参照編集の作業セットにオブジェクトを追加します'
+    },
+    refsetremove: {
+      description: 'その場参照編集の作業セットからオブジェクトを削除します'
     },
     gripcolor: {
       description:
