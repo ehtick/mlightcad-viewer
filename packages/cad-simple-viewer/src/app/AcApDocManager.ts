@@ -677,6 +677,16 @@ export class AcApDocManager {
   private _disableExport: boolean
   /** Singleton instance */
   private static _instance?: AcApDocManager
+  /**
+   * Monotonic create counter. Late {@link destroy} of an older manager must not
+   * tear down process-wide helpers after a newer manager already did (or still
+   * owns) them.
+   */
+  private static _lifecycleGeneration = 0
+  /** {@link _lifecycleGeneration} captured when this manager was constructed. */
+  private readonly _lifecycleGeneration: number
+  /** In-flight {@link destroy} so re-entrant calls share one cleanup. */
+  private _destroyPromise?: Promise<void>
   /** Worker URLs configured at initialization */
   private _webworkerFileUrls?: AcApWebworkerFiles
   /** Cached worker readiness; null until checked, then true or false */
@@ -729,6 +739,7 @@ export class AcApDocManager {
    * @private
    */
   private constructor(options: AcApDocManagerOptions = {}) {
+    this._lifecycleGeneration = ++AcApDocManager._lifecycleGeneration
     this._baseUrl = options.baseUrl ?? DEFAULT_BASE_URL
     acapSetDocsBaseUrl(options.docsBaseUrl ?? ACAP_DEFAULT_DOCS_BASE_URL)
     this._commandAliasOverrides = this.normalizeCommandAliasConfig(
@@ -917,7 +928,9 @@ export class AcApDocManager {
    * Creates the singleton instance with an optional canvas element.
    *
    * This method should be called before accessing the `instance` property
-   * if you want to provide a specific canvas element.
+   * if you want to provide a specific canvas element. Safe to call while a
+   * previous instance's {@link destroy} is still awaiting — destroy clears
+   * the singleton synchronously before its first `await`.
    *
    * @param options -Options for creating AcApDocManager instance
    * @returns The singleton instance
@@ -961,39 +974,72 @@ export class AcApDocManager {
   }
 
   /**
-   * Destroy the view and unload all plugins
+   * Destroy the view and unload all plugins.
+   *
+   * Clears the singleton **before** any `await` so {@link createInstance} never
+   * returns a half-destroyed manager while plugin unload is still in flight
+   * (unmount → remount in the same tick). Process-wide helpers are torn down
+   * only when no successor instance has been created yet.
    */
   async destroy() {
+    if (this._destroying) {
+      return this._destroyPromise ?? Promise.resolve()
+    }
     this._destroying = true
-    this.cancelOpenScene('disposed')
-    // Abort progressive convert before plugins/documents go away so in-flight
-    // entity commits do not read a torn-down singleton.
-    this._mainView.abortConversion()
-    this._splitView?.abortConversion()
 
-    // Chrome is no longer an AcApPlugin; tear it down before plugins/docs.
-    const chrome = await this._simpleUiReady.catch(() => undefined)
-    chrome?.dispose(this._commandManager)
-    this._simpleUiChrome = undefined
-    this._simpleUiReady = Promise.resolve(undefined)
+    // Detach immediately — do not wait for plugin unload / session teardown.
+    if (AcApDocManager._instance === this) {
+      AcApDocManager._instance = undefined
+    }
 
-    await this._pluginManager.unloadAllPlugins()
-    for (const session of [...this._sessions]) {
-      session.context.dispose()
-      session.doc.destroy()
-      if (session.viewState) {
-        this.curView.disposeSessionState(session.viewState)
+    const cleanup = (async () => {
+      this.cancelOpenScene('disposed')
+      // Abort progressive convert before plugins/documents go away so in-flight
+      // entity commits do not read a torn-down singleton.
+      this._mainView.abortConversion()
+      this._splitView?.abortConversion()
+
+      // Chrome is no longer an AcApPlugin; tear it down before plugins/docs.
+      const chrome = await this._simpleUiReady.catch(() => undefined)
+      chrome?.dispose(this._commandManager)
+      this._simpleUiChrome = undefined
+      this._simpleUiReady = Promise.resolve(undefined)
+
+      await this._pluginManager.unloadAllPlugins()
+      for (const session of [...this._sessions]) {
+        session.context.dispose()
+        session.doc.destroy()
+        if (session.viewState) {
+          this.curView.disposeSessionState(session.viewState)
+        }
+      }
+      this._sessions = []
+      this._splitView?.dispose()
+      this._splitView = undefined
+      this._mainView.dispose()
+
+      // Shared process-wide helpers belong to the newest live DocManager.
+      // Skip if a successor exists, or if a newer manager already finished
+      // teardown after this one was replaced.
+      if (
+        AcApDocManager._instance == null &&
+        AcApDocManager._lifecycleGeneration === this._lifecycleGeneration
+      ) {
+        acapUninstallOpenFileDialog()
+        acapDisposeNotificationService()
+        AcTrMTextRenderer.resetInstance()
+        resetWebworkerReadinessCache()
+      }
+    })()
+
+    this._destroyPromise = cleanup
+    try {
+      await cleanup
+    } finally {
+      if (this._destroyPromise === cleanup) {
+        this._destroyPromise = undefined
       }
     }
-    this._sessions = []
-    this._splitView?.dispose()
-    this._splitView = undefined
-    this._mainView.dispose()
-    acapUninstallOpenFileDialog()
-    acapDisposeNotificationService()
-    AcTrMTextRenderer.resetInstance()
-    resetWebworkerReadinessCache()
-    AcApDocManager._instance = undefined
   }
 
   /**
