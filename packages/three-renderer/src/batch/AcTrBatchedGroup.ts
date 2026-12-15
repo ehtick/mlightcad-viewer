@@ -462,7 +462,13 @@ export class AcTrBatchedGroup extends THREE.Group {
    * `kind:sourceUuid:materialId`.
    */
   private _sharedGeometryBatches: Map<string, AcTrSharedGeometryBatch[]>
-  /** One clone per template geometry so cache disposal cannot free live buffers. */
+  /**
+   * One clone per template geometry × material so cache disposal cannot free
+   * live buffers. Keyed by `sourceUuid:materialId` — vertex-colour ByLayer
+   * inheritance paints different INSERT-layer swatches onto the same block
+   * leaf, and theme flips must not rewrite those sibling colour buffers when
+   * an ACI-7 batch shares the source uuid.
+   */
   private _ownedSharedGeometries: Map<string, THREE.BufferGeometry>
   /**
    * Top-most overlay of added/deleted/modified slots.
@@ -3271,10 +3277,26 @@ export class AcTrBatchedGroup extends THREE.Group {
     }
     if (best) return best
 
-    let owned = this._ownedSharedGeometries.get(geometry.uuid)
+    // Own a colour buffer per material. Layer-0 ByLayer leaves inherit the
+    // INSERT layer swatch (yellow/blue/…) onto the same template uuid; a
+    // single shared clone would let ACI-7 theme flips wipe those colours
+    // (block-color.dxf E2E: yellow count → 0).
+    const ownedKey = `${geometry.uuid}:${material.id}`
+    let owned = this._ownedSharedGeometries.get(ownedKey)
     if (!owned) {
       owned = geometry.clone()
-      this._ownedSharedGeometries.set(geometry.uuid, owned)
+      // BufferGeometry.copy aliases userData. Later INSERT remaps mutate the
+      // template binding in place; without a private copy, a non-FG sibling
+      // batch would inherit isForeground and get wiped on theme flip.
+      owned.userData = { ...geometry.userData }
+      const binding = actrGetVertexColorBinding(geometry)
+      if (binding) {
+        actrSetVertexColorBinding(owned, {
+          isByLayerColor: binding.isByLayerColor,
+          isForeground: binding.isForeground
+        })
+      }
+      this._ownedSharedGeometries.set(ownedKey, owned)
     }
     const batch = new AcTrSharedGeometryBatch(
       owned,
@@ -3753,6 +3775,41 @@ export class AcTrBatchedGroup extends THREE.Group {
       })
     }
 
+    // INSERT templates use shared-geometry batches (instanced block leaves)
+    // outside `this.groups`. Without this pass, ByLayer-on-ACI-7 title-block
+    // linework keeps the white vertex colours baked under MODELBKCOLOR when
+    // the layout switches to paper white (makeall.dwg ANSI A/D handle 752).
+    const rewrittenSharedGeometries = new Set<THREE.BufferGeometry>()
+    this._sharedGeometryBatches.forEach(batches => {
+      batches.forEach(batch => {
+        const material = batch.material
+        if (!material) {
+          return
+        }
+        paint(material)
+        if (!actrMaterialUsesVertexColors(material)) {
+          return
+        }
+        const geometry = batch.geometry
+        if (rewrittenSharedGeometries.has(geometry)) {
+          return
+        }
+        const materialIsForeground =
+          getMaterialMetadata(material).isForeground === true
+        const binding = actrGetVertexColorBinding(geometry)
+        if (!materialIsForeground && binding?.isForeground !== true) {
+          return
+        }
+        rewrittenSharedGeometries.add(geometry)
+        this.repaintSharedGeometryVertexColors(
+          geometry,
+          material,
+          color,
+          materialIsForeground
+        )
+      })
+    })
+
     this._unbatchedObjects.traverse(object => {
       if (!('material' in object)) {
         return
@@ -3793,6 +3850,35 @@ export class AcTrBatchedGroup extends THREE.Group {
         }
       }
     })
+  }
+
+  /**
+   * Rewrites ACI-7 / foreground vertex colours on one shared INSERT template
+   * geometry after a canvas background change.
+   */
+  private repaintSharedGeometryVertexColors(
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    color: number,
+    materialIsForeground: boolean
+  ) {
+    const colorAttr = geometry.getAttribute('color') as
+      | THREE.BufferAttribute
+      | undefined
+    if (!colorAttr || colorAttr.count <= 0) {
+      actrApplyVertexColors(geometry, color)
+    } else {
+      actrFillVertexColorRange(colorAttr, 0, colorAttr.count, color)
+    }
+    const binding = actrGetVertexColorBinding(geometry)
+    if (!binding || materialIsForeground) {
+      actrSetVertexColorBinding(geometry, {
+        isByLayerColor:
+          binding?.isByLayerColor === true ||
+          getMaterialMetadata(material).isByLayerColor === true,
+        isForeground: true
+      })
+    }
   }
 
   /**
