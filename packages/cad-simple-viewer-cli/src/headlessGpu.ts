@@ -77,8 +77,10 @@ function chromiumArgsForBackend(backend: GpuBackend): string[] {
 }
 
 async function probeWebGlRenderer(
-  target: Pick<BrowserContext, 'newPage'>
+  target: Browser | BrowserContext
 ): Promise<string> {
+  // Call with no options: Browser and BrowserContext newPage() diverge in
+  // Playwright 1.66+, so Pick<BrowserContext, 'newPage'> no longer accepts Browser.
   const page = await target.newPage()
   try {
     return await page.evaluate(() => {
