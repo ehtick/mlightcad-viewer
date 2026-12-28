@@ -35,8 +35,8 @@
   "dependencies": {
     "@huh-david/bmp-js": "^0.8.8",
     "@mlightcad/cad-html-core": "workspace:*",
-    "@mlightcad/data-model": "1.17.7",
-    "@mlightcad/libredwg-converter": "3.17.7",
+    "@mlightcad/data-model": "1.17.8",
+    "@mlightcad/libredwg-converter": "3.17.8",
     "@mlightcad/libredwg-web": "0.10.1",
     "@mlightcad/mtext-renderer": "0.15.0",
     "@mlightcad/three-renderer": "workspace:*",
