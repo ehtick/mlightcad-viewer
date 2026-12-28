@@ -6,7 +6,7 @@ title: 'Release Upgrade Notes'
 
 This page records public API and module-level upgrade changes for `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor`, and related packages, organized by release. For how to move the whole package set to a target version, see the [Synchronized Upgrade Guide](./upgrade-guide).
 
-## Latest
+## 1.9.1
 
 ::: info Draw order follows SORTENTSTABLE
 Hatches no longer sit in a fixed `-50` / `drawOrder = -1` tier, and

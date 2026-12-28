@@ -6,7 +6,7 @@ title: 'リリース別アップグレード変更履歴'
 
 本書は `@mlightcad/cad-simple-viewer`、`@mlightcad/cad-editor` および関連パッケージの公開 API とモジュールのアップグレード変更をリリースごとに記録します。パッケージ一式を対象バージョンへアップグレードする手順は[同期アップグレードガイド](./upgrade-guide)を参照してください。
 
-## Latest
+## 1.9.1
 
 ::: info 描画順序が SORTENTSTABLE に従うように変更
 ハッチングは固定の `-50` / `drawOrder = -1` 層に置かれなくなり、`ACTR_HATCH_TIER_Z` は

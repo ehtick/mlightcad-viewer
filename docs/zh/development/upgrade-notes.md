@@ -6,7 +6,7 @@ title: '版本升级变更记录'
 
 本文按发布版本记录 `@mlightcad/cad-simple-viewer`、`@mlightcad/cad-editor` 及相关包的公开 API 与模块升级变更。如何把整组包一起升级到目标版本，见[同步升级指南](./upgrade-guide)。
 
-## Latest
+## 1.9.1
 
 ::: info 绘制顺序遵循 SORTENTSTABLE
 填充不再固定位于 `-50` / `drawOrder = -1` 层级，`ACTR_HATCH_TIER_Z` 已移除。模型空间、

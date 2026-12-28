@@ -6,7 +6,7 @@ title: 'Poznámky k upgradu podle verzí'
 
 Tato stránka zaznamenává změny veřejného API a modulů pro `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor` a související balíčky, uspořádané podle vydání. Postup, jak upgradovat celou sadu balíčků na cílovou verzi, najdete v [průvodci synchronizovaným upgradem](./upgrade-guide).
 
-## Latest
+## 1.9.1
 
 ::: info Pořadí kreslení se řídí SORTENTSTABLE
 Šrafy už nejsou v pevné vrstvě `-50` / `drawOrder = -1` a `ACTR_HATCH_TIER_Z` byla
