@@ -1971,6 +1971,7 @@ export class AcTrView2d extends AcEdBaseView {
     if (!this.isModelSpaceLayout()) {
       this.syncPaperSpaceLineWeights(show)
     } else {
+      this._renderer.styleManager.clearPaperSpaceLineWeights()
       this._scene.applyShowLineWeight(show)
     }
     this._isDirty = true
@@ -1991,12 +1992,14 @@ export class AcTrView2d extends AcEdBaseView {
   private syncPaperSpaceLineWeights(show = this._renderer.showLineWeight) {
     const layoutView = this._layoutViewManager?.activeLayoutView
     if (!layoutView) {
+      this._renderer.styleManager.clearPaperSpaceLineWeights()
       this._scene.applyShowLineWeight(show)
       return
     }
     const camera = layoutView.trCamera?.internalCamera
     const height = Math.max(this.height, 1)
     if (!(camera instanceof THREE.OrthographicCamera)) {
+      this._renderer.styleManager.clearPaperSpaceLineWeights()
       this._scene.applyShowLineWeight(show)
       return
     }
@@ -2013,6 +2016,35 @@ export class AcTrView2d extends AcEdBaseView {
       mmPerDrawingUnit,
       show
     )
+  }
+
+  /**
+   * Reinstalls a parked document's paper-space lineweight scale, or returns
+   * to model-space pixel widths when that session was on the Model tab.
+   */
+  private restorePaperSpaceLineWeights(
+    paper:
+      | {
+          pixelsPerDrawingUnit: number
+          mmPerDrawingUnit: number
+          show: boolean
+        }
+      | undefined
+  ) {
+    if (paper && !this.isModelSpaceLayout()) {
+      this._renderer.styleManager.applyPaperSpaceLineWeights(
+        paper.pixelsPerDrawingUnit,
+        paper.mmPerDrawingUnit
+      )
+      this._scene.applyPaperSpaceLineWeights(
+        paper.pixelsPerDrawingUnit,
+        paper.mmPerDrawingUnit,
+        this._renderer.showLineWeight
+      )
+      return
+    }
+    this._renderer.styleManager.clearPaperSpaceLineWeights()
+    this._scene.applyShowLineWeight(this._renderer.showLineWeight)
   }
 
   /**
@@ -2559,6 +2591,12 @@ export class AcTrView2d extends AcEdBaseView {
     this.htmlTransientManager.setActiveLayoutId(value)
     this._isDirty = true
     if (previous !== value) {
+      // The layout's zoom-derived lineweight scale is layout-local. Drop it so
+      // materials created before the next paint do not inherit the old sheet's
+      // scale. Restore batch clones too: AutoCAD model space uses fixed pixel
+      // widths, and a paper layout re-applies its own scale on the next paint.
+      this._renderer.styleManager.clearPaperSpaceLineWeights()
+      this._scene.applyShowLineWeight(this._renderer.showLineWeight)
       // Viewport drill-through hints are layout-local; drop them on switch so
       // grips do not reuse a paper viewport id from the previous sheet.
       this.clearModelEntityViewportHints()
@@ -4692,6 +4730,10 @@ export class AcTrView2d extends AcEdBaseView {
       missedFonts: this._renderer.snapshotMissedFonts(),
       selectionIds: this.selectionSet.ids,
       lineWeightGeometryReady: this._lineWeightGeometryReady,
+      paperSpaceLineWeight: this._renderer.styleManager.options
+        .paperSpaceLineWeight
+        ? { ...this._renderer.styleManager.options.paperSpaceLineWeight }
+        : undefined,
       // Detach so the next document cannot pick/highlight this one's glyphs.
       meshGlyphBatch: AcTrMTextRenderer.getInstance().detachMeshGlyphBatch()
     }
@@ -4730,6 +4772,7 @@ export class AcTrView2d extends AcEdBaseView {
     this._renderer.replaceMissedFonts(state.missedFonts ?? {})
     AcTrMTextRenderer.getInstance().attachMeshGlyphBatch(state.meshGlyphBatch)
     this.rebindLayerAppearance()
+    this.restorePaperSpaceLineWeights(state.paperSpaceLineWeight)
     this._layoutViewManager.resize(this.width, this.height)
     this.selectionSet.clear()
     if (state.selectionIds.length > 0) {
@@ -4749,6 +4792,10 @@ export class AcTrView2d extends AcEdBaseView {
    */
   beginNewSession(): AcTrViewSessionState {
     const parked = this.captureSessionState()
+    // Shared style manager: drop the parked document's layout scale so the
+    // incoming drawing starts in AutoCAD model-space pixel widths until its
+    // own layout paint records a new scale.
+    this._renderer.styleManager.clearPaperSpaceLineWeights()
     this._convertEpoch++
     this.clearFontLoadedRedrawTimer()
     this.cancelOpenLineworkFrame()
