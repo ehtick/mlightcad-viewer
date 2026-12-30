@@ -366,29 +366,10 @@ export abstract class AcTrGlyphEntity extends AcTrEntity {
       getSceneDrawableUserData(object).bboxIntersectionCheck = true
     })
     this.updateMatrixWorld(true)
-    const box = new THREE.Box3()
-    const childBox = new THREE.Box3()
-    this.traverse(object => {
-      if (object === this) {
-        return
-      }
-      const mesh = object as THREE.Mesh
-      if (!mesh.geometry) {
-        return
-      }
-      const boundingBox = AcTrBufferGeometryUtil.safeComputeBoundingBox(
-        mesh.geometry as THREE.BufferGeometry
-      )
-      if (!boundingBox) {
-        return
-      }
-      object.updateMatrixWorld(true)
-      childBox.copy(boundingBox).applyMatrix4(object.matrixWorld)
-      box.union(childBox)
-    })
-    if (!box.isEmpty()) {
-      this.wcsBbox = box
-    }
+    // The template was measured at the identity transform, so its box is local
+    // to the glyph. AcTrGroup applies `matrixWorld` to it: a world-space box
+    // here would get the placement and the INSERT transform twice.
+    this.wcsBbox = template.wcsBbox
   }
 
   /**
@@ -503,8 +484,13 @@ export abstract class AcTrGlyphEntity extends AcTrEntity {
       typeof mtextRenderer.getMeshGlyphInstancing === 'function' &&
       mtextRenderer.getMeshGlyphInstancing()
     const skipInstancing = this.shouldSkipMeshGlyphInstancing()
+    // A linetype glyph is drawn at the identity transform, placed afterwards
+    // and shared with its siblings, so its meshes have to stay on this entity.
     const canEnqueueMeshGlyphs =
-      !skipInstancing && meshGlyphInstancing && !!batchObjectId
+      !skipInstancing &&
+      !this.isLinetypeGlyph &&
+      meshGlyphInstancing &&
+      !!batchObjectId
     // Placement AABBs in parent-local space, captured before enqueue steals
     // them. Passed to updateSelectionBox as the geometry stand-in.
     let meshGlyphGeometryBox: THREE.Box3 | undefined
